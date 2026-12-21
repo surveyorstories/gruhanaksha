@@ -492,13 +492,19 @@ class GruhanakshaPlugin(object):
         else:
             asksaveProject()
 
-    def show_crash_recovery(self):
+    def show_crash_recovery(self, *, live_database=False):
         """Show Layer Data Recovery Dialog."""
         try:
             from .crash_recovery_dialog import CrashRecoveryDialog
-            if not self.crash_recovery_dialog or not self.crash_recovery_dialog.isVisible():
+            # Reuse one dialog: re-creating it each time leaked hidden dialogs
+            # (each with its own map canvas + preview layer + daemon signal hookups).
+            if not self.crash_recovery_dialog:
                 self.crash_recovery_dialog = CrashRecoveryDialog(
                     self.iface.mainWindow())
+            elif not self.crash_recovery_dialog.isVisible():
+                self.crash_recovery_dialog.load_restore_points()
+            if live_database:
+                self.crash_recovery_dialog.show_live_database()
             self.crash_recovery_dialog.show()
             self.crash_recovery_dialog.raise_()
             self.crash_recovery_dialog.activateWindow()
@@ -521,7 +527,7 @@ class GruhanakshaPlugin(object):
                 btn = QPushButton("Open Data Recovery", widget)
                 btn.setStyleSheet(
                     "background-color: #0969DA; color: white; font-weight: bold; padding: 3px 8px; border-radius: 3px;")
-                btn.clicked.connect(self.show_crash_recovery)
+                btn.clicked.connect(lambda: self.show_crash_recovery(live_database=True))
                 widget.layout().addWidget(btn)
                 msg_bar.pushWidget(widget, Qgis.MessageLevel.Warning, 12)
             except Exception:  # nosec B110
